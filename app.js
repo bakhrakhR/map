@@ -53,6 +53,9 @@
       imported: 'Загружено', importErr: 'Не удалось прочитать файл',
       showBtn: 'вкл',
       p_org: 'Исходный',
+      openFolder: 'Папка חומר ביסוס', openGush: 'Папка гуша', copyPath: 'Копировать путь', copied: 'Скопировано',
+      topocad: 'Топокад', topoCopied: 'скопирован — вставь в поиск Топокада',
+      folderHelp: 'Если папка не открывается — один раз запусти tools\\install-chomer.cmd на этом компьютере.',
       procTitle: 'חלקות процесса', procHint: 'Нажмите на номер תצ"ר / תת"ג в карточке, чтобы подсветить все его חלקות',
       procClear: 'Снять подсветку', procFit: 'Показать все', procNone: 'На карте нет חלקות этого процесса',
       saveHelpSb: 'Статус сохраняется в Supabase сразу при клике и виден на всех компьютерах. state.json — только резервная копия.',
@@ -96,6 +99,9 @@
       imported: 'נטען', importErr: 'לא ניתן לקרוא את הקובץ',
       showBtn: 'הדלק',
       p_org: 'מקורי',
+      openFolder: 'תיקיית חומר ביסוס', openGush: 'תיקיית הגוש', copyPath: 'העתקת נתיב', copied: 'הועתק',
+      topocad: 'טופוקד', topoCopied: 'הועתק – הדביקו בחיפוש בטופוקד',
+      folderHelp: 'אם התיקייה לא נפתחת – הריצו פעם אחת את tools\\install-chomer.cmd במחשב זה.',
       procTitle: 'חלקות התהליך', procHint: 'לחצו על מספר תצ"ר / תת"ג בכרטיס כדי להדגיש את כל החלקות שלו',
       procClear: 'ניקוי הדגשה', procFit: 'הצג הכול', procNone: 'אין במפה חלקות של תהליך זה',
       saveHelpSb: 'הסטטוס נשמר ב-Supabase מיד בלחיצה ונראה בכל המחשבים. state.json – גיבוי בלבד.',
@@ -348,10 +354,23 @@
   function procLinks(text) {
     return esc(text).replace(PROC_RE, m => PROC.has(m) ? `<a class="proc" data-proc="${m}">${m}</a>` : m);
   }
+  const FOLDER_BASE = 'P:\\2026\\260467\\Register\\Kad-anlt\\chomer bisus\\TAZARIM';
+  const FOLDERS = (D.meta && D.meta.folders) || {};
+  const folderName = (num, kind) => num.replace(/\//g, '-') + (kind === 'ttg' ? '_ttg' : '_tazar');
+  const hasFolder = (g, name) => (FOLDERS[String(g)] || []).includes(name);
+  const folderIcon = (g, name) => hasFolder(g, name) ? ` <a class="fold" href="chomer:${g}/${name}" title="${esc(name)}">📁</a>` : '';
   function popupHtml(p) {
     const has = (v) => !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length));
     const row = (k, v) => has(v) ? `<tr><td>${esc(t(k))}</td><td>${esc(Array.isArray(v) ? v.join(', ') : v)}</td></tr>` : '';
-    const prow = (k, v) => has(v) ? `<tr><td>${esc(t(k))}</td><td>${(Array.isArray(v) ? v : [v]).map(procLinks).join(', ')}</td></tr>` : '';
+    const prow = (k, v, kind) => has(v) ? `<tr><td>${esc(t(k))}</td><td>${(Array.isArray(v) ? v : [v]).map(x => procLinks(x) + (kind ? folderIcon(p.g, folderName(x.replace(/\*$/, ''), kind)) : '')).join(', ')}</td></tr>` : '';
+    const topoNum = ((p.lb.match(PROC_RE) || [])[0]) || String(p.g);
+    const relPath = p.fd ? `${p.g}/${p.fd}` : `${p.g}`;
+    const winPath = FOLDER_BASE + '\\' + relPath.replace('/', '\\');
+    const folderBtns = p.fg ? `
+      <div class="pp-actions">
+        <a class="btn" href="chomer:${relPath}">📁 ${esc(t(p.fd ? 'openFolder' : 'openGush'))}</a>
+        <button class="btn icon" type="button" data-copy="${esc(winPath)}" title="${esc(t('copyPath'))}">📋</button>
+      </div>` : '';
     const plan = p.pl ? (p.pl === 'בשלמותה' ? t('p_full') : t('p_part')) : t('p_no');
     const hidden = isHidden(p.id);
     return `<div class="pp" dir="${ui.lang === 'he' ? 'rtl' : 'ltr'}">
@@ -362,15 +381,21 @@
         ${row('p_plan', plan)}
         ${row('p_mith', p.m)}
         ${row('p_area', p.ar)}
-        ${prow('p_org', p.o)}
+        ${prow('p_org', p.o, 'tazar')}
         ${p.tal !== p.o ? prow('p_layer', p.tal) : ''}
-        ${prow('p_ttg', p.ttg)}
-        ${prow('p_kas', p.kas)}
-        ${prow('p_pag', p.pag)}
-        ${prow('p_bik', p.bik)}
+        ${prow('p_ttg', p.ttg, 'ttg')}
+        ${prow('p_kas', p.kas, 'tazar')}
+        ${prow('p_pag', p.pag, 'tazar')}
+        ${prow('p_bik', p.bik, 'tazar')}
       </table>
       ${p.rep ? `<div class="muted small">${esc(t('fromReport'))}</div>` : ''}
       <div class="muted small">${esc(t('procHint'))}</div>
+      ${folderBtns}
+      <div class="pp-actions">
+        <button class="btn" type="button" data-topo="${esc(topoNum)}">🗺 ${esc(t('topocad'))}: ${esc(topoNum)} ↗</button>
+      </div>
+      <div class="pp-msg muted small"></div>
+      ${p.fg ? `<div class="muted small">${esc(t('folderHelp'))}</div>` : ''}
       <button class="btn ${hidden ? '' : 'primary'}" onclick="window.__toggleParcel('${esc(p.id)}')">${esc(hidden ? t('show') : t('hide'))}</button>
     </div>`;
   }
@@ -428,6 +453,26 @@
     e.preventDefault(); map.closePopup(); highlightProc(a.dataset.proc);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearProc(); });
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
+  const popupMsg = (el, text) => { const m = el.closest('.pp')?.querySelector('.pp-msg'); if (m) m.textContent = text; };
+  document.addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-copy]');
+    if (c) { e.preventDefault(); const ok = await copyText(c.dataset.copy); popupMsg(c, ok ? `${t('copied')}: ${c.dataset.copy}` : c.dataset.copy); return; }
+    const tp = e.target.closest('[data-topo]');
+    if (tp) {
+      e.preventDefault();
+      const ok = await copyText(tp.dataset.topo);
+      window.open('https://www.topocad.gov.il/he/map/', '_blank', 'noopener');
+      popupMsg(tp, ok ? `${tp.dataset.topo} ${t('topoCopied')}` : tp.dataset.topo);
+    }
+  });
 
   // ---------- labels ----------
   const labelLayer = L.layerGroup().addTo(map);
