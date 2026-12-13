@@ -115,3 +115,20 @@ a.proc:hover { text-decoration: underline; }
 .pp-actions .btn.icon { flex: 0 0 auto; width: auto; }
 .pp a.fold { text-decoration: none; }
 .pp-msg { margin-top: 4px; min-height: 1em; word-break: break-all; }
+
+/* nesach (land registry) */
+.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+.seg[hidden] { display: none; }
+.seg button { flex: 1; padding: 5px 6px; border: 0; background: #f6f8fa; font: inherit; cursor: pointer; color: var(--fg); }
+.seg button + button { border-inline-start: 1px solid var(--line); }
+.seg button.active { background: var(--accent); color: #fff; }
+.swatch.outline.lease { background: transparent; border: 3px solid #ffd43b; }
+.swatch.outline.hafkaa { background: transparent; border: 2px dashed #7048e8; }
+.row .count { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+#legend[hidden], #basisOutlines[hidden], #nesSection[hidden] { display: none; }
+.pp .nes { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pp .nes h4 { margin: 0 0 4px; font-size: 12px; }
+.pp .nes td[dir="rtl"] { text-align: right; }
+.pp .nes td div + div { margin-top: 3px; padding-top: 3px; border-top: 1px dotted #dee2e6; }
+.pp .nes table { width: 100%; }
+.pp .nes td:first-child { width: 1%; }

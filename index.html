@@ -33,13 +33,23 @@
     <div id="searchMsg" class="muted small"></div>
 
     <section>
-      <h2 data-i18n="legend"></h2>
+      <div id="modeSwitch" class="seg">
+        <button type="button" data-mode="basis" data-i18n="modeBasis"></button>
+        <button type="button" data-mode="owner" data-i18n="modeOwner"></button>
+      </div>
+      <h2 id="legendTitle"></h2>
       <ul id="legend" class="legend"></ul>
-      <ul class="legend outlines">
+      <ul id="basisOutlines" class="legend outlines">
         <li><span class="swatch outline ttg"></span><span data-i18n="ttgOutline"></span></li>
         <li><span class="swatch outline kas"></span><span data-i18n="kasOutline"></span></li>
         <li><span class="swatch outline hidden"></span><span data-i18n="hiddenOutline"></span></li>
       </ul>
+    </section>
+
+    <section id="nesSection">
+      <h2 data-i18n="nesSection"></h2>
+      <label class="row"><input type="checkbox" id="leaseOutline"> <span class="swatch outline lease"></span><span data-i18n="leaseOutline"></span> <span id="leaseCount" class="count"></span></label>
+      <label class="row"><input type="checkbox" id="hafkaaOutline"> <span class="swatch outline hafkaa"></span><span data-i18n="hafkaaOutline"></span> <span id="hafkaaCount" class="count"></span></label>
     </section>
 
     <section>
@@ -78,6 +88,7 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="nesach.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -16,6 +16,18 @@
   ];
   const CAT_COLOR = Object.fromEntries(CATS.map(c => [c.key, c.color]));
 
+  // nesach (land-registry extract) data – optional file nesach.js
+  const NESACH = window.NESACH || null;
+  const NES = (NESACH && NESACH.parcels) || {};
+  const NES_MISSING = new Set((NESACH && NESACH.missing) || []);
+  const OWN = [
+    { key: 'rp', color: '#15aabf' }, { key: 'state', color: '#1c7ed6' }, { key: 'local', color: '#2f9e44' },
+    { key: 'company', color: '#f08c00' }, { key: 'private', color: '#e03131' }, { key: 'mixed', color: '#9c36b5' },
+    { key: 'unsettled', color: '#adb5bd' }, { key: 'none', color: '#343a40' },
+  ];
+  const OWN_COLOR = Object.fromEntries(OWN.map(c => [c.key, c.color]));
+  const ownClass = (id) => NES[id] ? NES[id].oc : (NES_MISSING.has(id) ? 'none' : null);
+
   const I18N = {
     ru: {
       title: 'תמ"ל/1095/ב · חומר ביסוס',
@@ -53,6 +65,12 @@
       imported: 'Загружено', importErr: 'Не удалось прочитать файл',
       showBtn: 'вкл',
       p_org: 'Исходный',
+      modeBasis: 'חומר ביסוס', modeOwner: 'בעלות (נסח)', legendOwner: 'Собственник по נסח',
+      oc_rp: 'רשות הפיתוח', oc_state: 'מדינת ישראל', oc_local: 'רשות מקומית', oc_company: 'חברה', oc_private: 'פרטי',
+      oc_mixed: 'смешанная', oc_unsettled: 'לא הוסדר', oc_none: 'נסח не получен',
+      nesSection: 'נסחים', leaseOutline: 'Обводка: есть חכירה', hafkaaOutline: 'Обводка: есть הערת הפקעה',
+      nesTitle: 'נסח טאבו', n_own: 'בעלות', n_lease: 'חכירה', n_hk: 'הפקעה', nesNo: 'אין', noNesach: 'נסח по этой חלקה не получен',
+      ownersCount: 'владельцев',
       openFolder: 'Папка חומר ביסוס', openGush: 'Папка гуша', copyPath: 'Копировать путь', copied: 'Скопировано',
       topocad: 'Топокад', topoCopied: 'скопирован — вставь в поиск Топокада',
       folderHelp: 'Если папка не открывается — один раз запусти tools\\install-chomer.cmd на этом компьютере.',
@@ -99,6 +117,12 @@
       imported: 'נטען', importErr: 'לא ניתן לקרוא את הקובץ',
       showBtn: 'הדלק',
       p_org: 'מקורי',
+      modeBasis: 'חומר ביסוס', modeOwner: 'בעלות (נסח)', legendOwner: 'בעלות לפי נסח',
+      oc_rp: 'רשות הפיתוח', oc_state: 'מדינת ישראל', oc_local: 'רשות מקומית', oc_company: 'חברה', oc_private: 'פרטי',
+      oc_mixed: 'מעורב', oc_unsettled: 'לא הוסדר', oc_none: 'אין נסח',
+      nesSection: 'נסחים', leaseOutline: 'מסגרת: קיימת חכירה', hafkaaOutline: 'מסגרת: קיימת הערת הפקעה',
+      nesTitle: 'נסח טאבו', n_own: 'בעלות', n_lease: 'חכירה', n_hk: 'הפקעה', nesNo: 'אין', noNesach: 'לא התקבל נסח לחלקה זו',
+      ownersCount: 'בעלים',
       openFolder: 'תיקיית חומר ביסוס', openGush: 'תיקיית הגוש', copyPath: 'העתקת נתיב', copied: 'הועתק',
       topocad: 'טופוקד', topoCopied: 'הועתק – הדביקו בחיפוש בטופוקד',
       folderHelp: 'אם התיקייה לא נפתחת – הריצו פעם אחת את tools\\install-chomer.cmd במחשב זה.',
@@ -118,7 +142,7 @@
     del(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } },
   };
 
-  const ui = Object.assign({ lang: 'ru', opacity: 0.55, cats: {}, planOnly: false, labels: true, collapsed: false }, store.get(UI_KEY) || {});
+  const ui = Object.assign({ lang: 'ru', opacity: 0.55, cats: {}, planOnly: false, labels: true, collapsed: false, mode: 'basis', ocats: {}, lease: false, hafkaa: false }, store.get(UI_KEY) || {});
   const saveUi = () => store.set(UI_KEY, ui);
   // In LTR (Russian) text, isolate Hebrew runs so punctuation/numbers around them stay in place.
   const HEB_RUN = /[\u0590-\u05FF][\u0590-\u05FF"'״׳.\s]*[\u0590-\u05FF"']|[\u0590-\u05FF]/g;
@@ -312,14 +336,17 @@
   function styleFor(p) {
     const hidden = isHidden(p.id);
     const peek = document.getElementById('peekHidden').checked;
-    const catOn = ui.cats[p.c] !== false;
+    const owner = ui.mode === 'owner';
+    const oc = owner ? ownClass(p.id) : null;
+    const catOn = owner ? (!!oc && ui.ocats[oc] !== false) : ui.cats[p.c] !== false;
     const planOk = !ui.planOnly || !!p.pl;
     let fillOpacity = ui.opacity;
     if (!catOn || !planOk) fillOpacity = 0;
     if (hidden && !peek) fillOpacity = 0;
-    const s = { color: '#343a40', weight: 0.6, opacity: 0.9, fillColor: CAT_COLOR[p.c] || '#adb5bd', fillOpacity, dashArray: null };
-    if (fillOpacity > 0 && p.ch === 'TTG') { s.color = '#ffffff'; s.weight = 2.5; }
-    if (fillOpacity > 0 && p.ch === 'KASHER') { s.color = '#be4bdb'; s.weight = 2.5; }
+    const fillColor = owner ? (OWN_COLOR[oc] || '#adb5bd') : (CAT_COLOR[p.c] || '#adb5bd');
+    const s = { color: '#343a40', weight: 0.6, opacity: 0.9, fillColor, fillOpacity, dashArray: null };
+    if (!owner && fillOpacity > 0 && p.ch === 'TTG') { s.color = '#ffffff'; s.weight = 2.5; }
+    if (!owner && fillOpacity > 0 && p.ch === 'KASHER') { s.color = '#be4bdb'; s.weight = 2.5; }
     if (hidden) { s.color = '#495057'; s.weight = 1; s.dashArray = '4 4'; if (peek) s.fillOpacity = ui.opacity * 0.35; }
     if (!planOk && !hidden) { s.opacity = 0.35; }
     return s;
@@ -335,7 +362,7 @@
           L.DomEvent.stop(ev);
           toggle(f.properties.id);
         } else {
-          layer.bindPopup(() => popupHtml(f.properties), { maxWidth: 320 }).openPopup(ev.latlng);
+          layer.bindPopup(() => popupHtml(f.properties), { maxWidth: 360, maxHeight: Math.max(260, Math.round(window.innerHeight * 0.72)) }).openPopup(ev.latlng);
         }
       });
     },
@@ -359,6 +386,21 @@
   const folderName = (num, kind) => num.replace(/\//g, '-') + (kind === 'ttg' ? '_ttg' : '_tazar');
   const hasFolder = (g, name) => (FOLDERS[String(g)] || []).includes(name);
   const folderIcon = (g, name) => hasFolder(g, name) ? ` <a class="fold" href="chomer:${g}/${name}" title="${esc(name)}">📁</a>` : '';
+  function nesachHtml(p) {
+    if (!NESACH) return '';
+    const n = NES[p.id];
+    if (!n) return NES_MISSING.has(p.id) ? `<div class="nes"><h4>${esc(t('nesTitle'))}</h4><div class="muted small">${esc(t('noNesach'))}</div></div>` : '';
+    const cell = (lines) => lines.length ? lines.map(x => `<div>${esc(x)}</div>`).join('') : `<div class="muted">${esc(t('nesNo'))}</div>`;
+    return `<div class="nes">
+      <h4>${esc(t('nesTitle'))} · ${esc(n.d || '')}</h4>
+      <table>
+        <tr><td>${esc(t('n_own'))}</td><td dir="rtl">${cell(n.own)}</td></tr>
+        <tr><td>${esc(t('n_lease'))}</td><td dir="rtl">${cell(n.ls)}</td></tr>
+        <tr><td>${esc(t('n_hk'))}</td><td dir="rtl">${cell(n.hk)}</td></tr>
+      </table>
+      ${n.fl.length ? `<div class="muted small" dir="rtl">${n.fl.map(esc).join(' · ')}</div>` : ''}
+    </div>`;
+  }
   function popupHtml(p) {
     const has = (v) => !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length));
     const row = (k, v) => has(v) ? `<tr><td>${esc(t(k))}</td><td>${esc(Array.isArray(v) ? v.join(', ') : v)}</td></tr>` : '';
@@ -390,6 +432,7 @@
       </table>
       ${p.rep ? `<div class="muted small">${esc(t('fromReport'))}</div>` : ''}
       <div class="muted small">${esc(t('procHint'))}</div>
+      ${nesachHtml(p)}
       ${folderBtns}
       <div class="pp-actions">
         <button class="btn" type="button" data-topo="${esc(topoNum)}">🗺 ${esc(t('topocad'))}: ${esc(topoNum)} ↗</button>
@@ -474,6 +517,23 @@
     }
   });
 
+  // ---------- nesach overlays ----------
+  const nesOverlay = { lease: null, hafkaa: null };
+  const NES_OVERLAY_STYLE = {
+    lease: { color: '#ffd43b', weight: 4, opacity: 1, fill: false },
+    hafkaa: { color: '#7048e8', weight: 3, opacity: 1, fill: false, dashArray: '7 5' },
+  };
+  function renderNesOverlays() {
+    ['hafkaa', 'lease'].forEach(kind => {
+      if (nesOverlay[kind]) { nesOverlay[kind].remove(); nesOverlay[kind] = null; }
+      if (!NESACH || !ui[kind]) return;
+      const field = kind === 'lease' ? 'ls' : 'hk';
+      const feats = D.parcels.features.filter(f => NES[f.properties.id] && NES[f.properties.id][field].length);
+      nesOverlay[kind] = L.geoJSON({ type: 'FeatureCollection', features: feats }, { renderer: canvas, interactive: false, style: NES_OVERLAY_STYLE[kind] }).addTo(map);
+    });
+    if (typeof procLayer !== 'undefined' && procLayer) procLayer.bringToFront();
+  }
+
   // ---------- labels ----------
   const labelLayer = L.layerGroup().addTo(map);
   function renderLabels() {
@@ -492,7 +552,9 @@
       n++;
       const bik = p.bik.length ? `<br><span class="bik">BIKORET ${esc(p.bik.join(', '))}</span>` : '';
       L.tooltip({ permanent: true, direction: 'center', className: 'lbl' + (isHidden(p.id) ? ' off' : ''), interactive: false })
-        .setLatLng(c).setContent(`<b>${esc(p.h)}</b><br>${esc(p.lb)}${bik}`).addTo(labelLayer);
+        .setLatLng(c).setContent(ui.mode === 'owner'
+          ? `<b>${esc(p.h)}</b>${NES[p.id] ? '<br>' + esc(NES[p.id].ol) : ''}`
+          : `<b>${esc(p.h)}</b><br>${esc(p.lb)}${bik}`).addTo(labelLayer);
     });
   }
   let labelTimer = null;
@@ -512,15 +574,22 @@
   }
 
   function renderLegend() {
+    const owner = ui.mode === 'owner' && NESACH;
     const counts = {};
-    D.parcels.features.forEach(f => { counts[f.properties.c] = (counts[f.properties.c] || 0) + 1; });
-    $('legend').innerHTML = CATS.map(c => `
-      <li><label><input type="checkbox" data-cat="${c.key}" ${ui.cats[c.key] === false ? '' : 'checked'}>
-        <span class="swatch" style="background:${c.color}"></span><span>${esc(t('cat_' + c.key))}</span>
+    D.parcels.features.forEach(f => { const k = owner ? ownClass(f.properties.id) : f.properties.c; if (k) counts[k] = (counts[k] || 0) + 1; });
+    const list = owner ? OWN : CATS; const store = owner ? ui.ocats : ui.cats; const pref = owner ? 'oc_' : 'cat_';
+    $('legendTitle').textContent = t(owner ? 'legendOwner' : 'legend');
+    $('basisOutlines').hidden = !!owner;
+    $('legend').innerHTML = list.filter(c => !owner || counts[c.key]).map(c => `
+      <li><label><input type="checkbox" data-cat="${c.key}" ${store[c.key] === false ? '' : 'checked'}>
+        <span class="swatch" style="background:${c.color}"></span><span>${esc(t(pref + c.key))}</span>
         <span class="count">${counts[c.key] || 0}</span></label></li>`).join('');
     $('legend').querySelectorAll('input[data-cat]').forEach(cb => cb.addEventListener('change', () => {
-      ui.cats[cb.dataset.cat] = cb.checked; saveUi(); restyle();
+      store[cb.dataset.cat] = cb.checked; saveUi(); restyle();
     }));
+    document.querySelectorAll('#modeSwitch [data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === ui.mode));
+    const nl = NESACH ? D.parcels.features.reduce((a, f) => { const n = NES[f.properties.id]; if (n) { if (n.ls.length) a.l++; if (n.hk.length) a.h++; } return a; }, { l: 0, h: 0 }) : { l: 0, h: 0 };
+    $('leaseCount').textContent = nl.l; $('hafkaaCount').textContent = nl.h;
   }
 
   function renderStats() {
@@ -595,6 +664,14 @@
     const s = e.target.closest('[data-show]'); if (s) toggle(s.dataset.show);
   });
 
+  if (!NESACH) { ui.mode = 'basis'; $('modeSwitch').hidden = true; $('nesSection').hidden = true; }
+  document.querySelectorAll('#modeSwitch [data-mode]').forEach(b => b.addEventListener('click', () => {
+    ui.mode = b.dataset.mode; saveUi(); renderLegend(); restyle(); renderLabels();
+  }));
+  ['lease', 'hafkaa'].forEach(kind => {
+    const cb = $(kind + 'Outline'); cb.checked = !!ui[kind];
+    cb.addEventListener('change', () => { ui[kind] = cb.checked; saveUi(); renderNesOverlays(); });
+  });
   $('procClose').addEventListener('click', clearProc);
   $('procFitBtn').addEventListener('click', () => { if (procLayer) map.fitBounds(procLayer.getBounds(), { padding: [50, 50], maxZoom: 19 }); });
   $('quickMode').addEventListener('change', () => { map.closePopup(); map.getContainer().style.cursor = $('quickMode').checked ? 'pointer' : ''; });
@@ -657,7 +734,7 @@
     parcels.addTo(map);
     boundary.bringToFront();
     map.fitBounds(boundary.getBounds(), { padding: [20, 20] });
-    restyle(); renderLabels(); renderStats();
+    restyle(); renderLabels(); renderStats(); renderNesOverlays();
     if (SB_ON) {
       startRealtime();
       scheduleFlush(50);
